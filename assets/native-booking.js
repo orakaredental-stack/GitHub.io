@@ -53,17 +53,28 @@
     const payload=JSON.stringify([patientName,normalized,selected]);
     if(payload!==attemptPayload||!requestKey){requestKey=crypto.randomUUID();attemptPayload=payload}
     saving=true;update();name.disabled=phone.disabled=consent.disabled=true;options.querySelectorAll("input").forEach(el=>el.disabled=true);
-    submit.textContent="Sending request…";show("");
+    submit.textContent="Booking appointment…";show("");
     try{
       const data=await json(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:patientName,phone:normalized,scheduledFor:selected,requestKey,consent:true,website:$("website-hp").value})},30000);
       if(data.accepted!==true)throw new Error("Unexpected booking response.");
-      done=true;$("confirmed-date").textContent=formatDate(selected);$("confirmed-time").textContent=formatTime(selected)+" IST · "+meta.durationMinutes+" minutes";
+      done=true;
+      const confirmed=data.confirmed===true;
+      $("booking-success-title").textContent=confirmed?"Your appointment is confirmed!":"Thank you. Your request is received.";
+      $("confirmation-status").textContent=confirmed?"Confirmed":"Awaiting clinic confirmation";
+      $("confirmation-status").className=confirmed?"booking-confirmed":"booking-pending";
+      $("confirmation-note").textContent=confirmed?"Your slot is reserved. Please arrive at the scheduled time. No payment is required now.":"The clinic will contact you to confirm your visit. No payment is required now.";
+      if(confirmed){
+        const stamp=v=>new Date(v).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+        const calendar=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Orakare//Appointment//EN","CALSCALE:GREGORIAN","BEGIN:VEVENT","UID:"+requestKey+"@orakaredentalclinic.com","DTSTAMP:"+stamp(Date.now()),"DTSTART:"+stamp(selected),"DTEND:"+stamp(Date.parse(selected)+meta.durationMinutes*60000),"SUMMARY:Dental appointment at Orakare","LOCATION:Orakare Dental Clinic - Raipur Road - Ladpur - Dehradun","DESCRIPTION:Contact +91 82182 75875 to reschedule or cancel.","STATUS:CONFIRMED","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+        const add=$("add-to-calendar");add.href=URL.createObjectURL(new Blob([calendar],{type:"text/calendar;charset=utf-8"}));add.hidden=false;
+      }
+      $("confirmed-date").textContent=formatDate(selected);$("confirmed-time").textContent=formatTime(selected)+" IST · "+meta.durationMinutes+" minutes";
       $("booking-stage").hidden=true;const success=$("booking-success");success.hidden=false;success.focus({preventScroll:true});success.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"});
     }catch(err){
       if(err.status===409){show(err.message+" Check availability again or call the clinic.",true)}
       else if(err.status&&err.status<500){show(err.message,true)}
       else{show("We could not verify the booking result. Retry using exactly the same details, or call the clinic before choosing a different time.",true)}
-    }finally{saving=false;if(!done){name.disabled=phone.disabled=consent.disabled=false;options.querySelectorAll("input").forEach(el=>el.disabled=false);submit.textContent="Request appointment";update()}}
+    }finally{saving=false;if(!done){name.disabled=phone.disabled=consent.disabled=false;options.querySelectorAll("input").forEach(el=>el.disabled=false);submit.textContent="Book appointment";update()}}
   });
   (async()=>{
     try{meta=await json(api);
